@@ -1,0 +1,11 @@
+# Local credentials and provider configuration
+.env
+.env.*
+!.env.example
+.account-config.json
+
+# Runtime/build artifacts
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
