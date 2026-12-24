@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 internal static class SafeReadyLauncher
 {
-    private const string BuildVersion = "29";
+    private const string BuildVersion = "30";
     private static bool IsSafeReady(int port)
     {
         try

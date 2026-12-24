@@ -1,6 +1,9 @@
 // Browser SSE adapter for the authenticated SafeReady chat proxy.
-export async function streamAiChat({message,history=[],memoryOptIn=false,signal,onEvent,fetcher=fetch}){
-  const response=await fetcher('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify({message,history,memoryOptIn}),signal});
+export async function streamAiChat({message,report,reportLanguage,history=[],memoryOptIn=false,signal,onEvent,fetcher=fetch}){
+  const payload={message,history,memoryOptIn};
+  if(typeof report==='string')payload.report=report;
+  if(reportLanguage)payload.reportLanguage=reportLanguage;
+  const response=await fetcher('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify(payload),signal});
   if(!response.ok){let code='ai_unavailable';try{code=(await response.json()).error||code;}catch{}throw Error(code);}
   if(!response.body)throw Error('empty_stream');
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',doneEvent=false;

@@ -14,3 +14,40 @@ test('web chat parses chunked crisis, token and completion events in order',asyn
 test('web chat reports verified-login errors without exposing provider details',async()=>{
   await assert.rejects(streamAiChat({message:'hi',onEvent:()=>{},fetcher:async()=>new Response('{"error":"sign_in_required"}',{status:401})}),/sign_in_required/);
 });
+
+test('browser sends report separately from the question to the SafeReady server',async()=>{
+  let request;
+  const events=[];
+  await streamAiChat({
+    message:'What should I do first?',
+    report:'The building is shaking.',
+    reportLanguage:'en',
+    history:[],
+    memoryOptIn:false,
+    fetcher:async(_url,options)=>{
+      request=JSON.parse(options.body);
+      return new Response('event: done\ndata: {}\n\n',{status:200,headers:{'Content-Type':'text/event-stream'}});
+    },
+    onEvent:(name,data)=>events.push({name,data})
+  });
+  assert.equal(request.message,'What should I do first?');
+  assert.equal(request.report,'The building is shaking.');
+  assert.equal(request.reportLanguage,'en');
+  assert.equal(request.memoryOptIn,false);
+  assert.deepEqual(events.map(event=>event.name),['done']);
+});
+
+test('general Groq chat omits optional report fields',async()=>{
+  let request;
+  await streamAiChat({
+    message:'I feel anxious.',
+    fetcher:async(_url,options)=>{
+      request=JSON.parse(options.body);
+      return new Response('event: done\ndata: {}\n\n',{status:200,headers:{'Content-Type':'text/event-stream'}});
+    },
+    onEvent:()=>{}
+  });
+  assert.equal(request.message,'I feel anxious.');
+  assert.equal(Object.hasOwn(request,'report'),false);
+  assert.equal(Object.hasOwn(request,'reportLanguage'),false);
+});

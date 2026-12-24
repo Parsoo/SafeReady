@@ -13,13 +13,27 @@ node --test tests/engine.test.mjs
 
 The milestone recognizes an earthquake report, distress and a request to reach family. Past-tense shaking produces aftershock precautions. Ongoing shaking produces immediate protective actions. The classifier returns display text in `labels` and stable identifiers in `hazards` and `needs`. It includes source links alongside its preparedness guidance.
 
-## Parsa’s retrieval adapter
+## Parsa’s Groq safety-context adapter — implemented in this working copy
 
-Call `createHandoff(assessment, evidence)` to build a local object. Validate it against `handoff.schema.json` at the adapter boundary using a Draft 2020-12 validator with date-time and URI format checking. The default evidence list is empty. No raw report, coordinates, media, recipient details or phone numbers are required. The adapter should send data externally only after the user approves the exchange.
+The full field guide and Captain Cat popup send a field-guide report and follow-up question to `/api/chat` as separate fields: `report`, `reportLanguage` and `message`. The server does not trust an assessment supplied by the browser. It reruns `classify(report, reportLanguage)`, builds the data-minimized object with `createHandoff(...)`, applies a runtime shape check, and adds the handoff to Groq’s context. The original report text is not included in the Groq request. The crisis pre-check scans both the report and question before generation.
 
-Map verified public records to the evidence fields before calling the builder. Keep the publishing agency, affected area, source URL, issue time and retrieval time. Preserve the original time zone or use UTC with an offset. Use null for an absent timestamp or area. Determine each record’s status from the issuing feed, fetch outcome and expiry rules. Preserve stale or uncertain status even when the last fetch succeeded. A successful empty feed cannot establish that no emergency exists.
+The handoff contains the matched hazards, needs, urgency, authored safety steps, guidance-source links, clarification and interaction constraints. It labels the assessment as `local_rules`; it is not independent verification of an incident, a live alert, a medical assessment or proof that a location is safe. Groq receives the current follow-up question and the structured handoff, not the original free-text report. General Groq chat can still omit the optional report fields.
 
-The `understand` and `guide` prompts in `handoff.mjs` are templates for a future model adapter. Supply each trusted instruction separately from the serialized handoff. Check response fields, citation IDs and any source URL against the evidence supplied. Keep the deterministic steps available if retrieval, validation or generation fails.
+## Public-feed retrieval adapter — implemented in this working copy
+
+`feed.mjs` exposes a shared one-minute feed snapshot. For report-backed earthquake, tsunami, typhoon, flood or landslide cases, the Groq path reuses that snapshot (or starts a refresh) with a two-second wait limit. `integration/retrieval.mjs` selects at most three relevant records from CWA and USGS. CNA news headlines are excluded from emergency grounding because they are secondary reporting, not an issuing authority. Medical and personal-safety reports do not trigger unrelated feed retrieval.
+
+The evidence fields preserve publisher, headline, source URL, issue time and retrieval time. The current RSS/GeoJSON records do not provide normalized affected areas or reliable cancellation/expiry status, so the adapter sets `area: null`, `expiresAt: null` and `state: unknown`. The model is instructed not to call these active warnings, infer that they apply to the user, or derive protective instructions from a headline. A missing, stale or empty feed does not mean all-clear. Retrieval is bounded and optional; deterministic safety steps remain available even when the feeds cannot be reached.
+
+This is **structured retrieval of public feed records**, not full document RAG or vector search. It does not fetch the full CWA/USGS source page, chunk documents, generate embeddings or establish incident validity. Tests use fixture snapshots to verify selection and provenance; they do not make live publisher requests.
+
+The server performs purpose-built runtime checks for the current handoff and allowlisted evidence sources. It does **not** perform complete Draft 2020-12 JSON Schema validation with format checking. The `understand`, `guide`, `support` and `connect` prompt templates remain reference templates; the current Groq route is a streamed conversational response with its own trusted safety instructions.
+
+Because the current Groq interface has no separate physical-safety confirmation control, the `get_coping_exercise` MCP tool is withheld for all report-backed field-guide sessions for now. Adding an explicit confirmation control is future work; typing a statement of safety is not treated as a verified safety signal. General Groq conversations without a report retain the existing tool behavior. Deterministic safety steps remain available if Groq is unavailable.
+
+A fuller integration could consume the CWA CAP/API datasets after confirming access terms and implementing alert identifiers, updates, cancellations, affected areas and expiry. Preserve publisher, source URL, issue time and retrieval time; use explicit time zones and keep stale or uncertain status visible. A successful empty feed cannot establish that no emergency exists. Any expansion should receive privacy, reliability and emergency-specialist review.
+
+The preliminary scenario findings are recorded in [`GENAI_EVALUATION.md`](./GENAI_EVALUATION.md). They distinguish classifier behavior from mocked Groq request tests; they are not a live-provider response-quality evaluation.
 
 ## Lena’s interaction adapter
 

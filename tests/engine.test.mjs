@@ -78,6 +78,19 @@ test('Negated distress triggers no emotional attribution', () => {
   }
 });
 
+test('four reference prompt templates retain their safety and human-review constraints', () => {
+  assert.match(prompts.understand, /Preserve every matched hazard, need, and urgency/u);
+  assert.match(prompts.understand, /Do not determine safety or diagnose injuries/u);
+  assert.match(prompts.guide, /first applicable safety action/u);
+  assert.match(prompts.guide, /not full documents or verified active warnings/u);
+  assert.match(prompts.guide, /never describe it as an active warning or an all-clear/u);
+  assert.match(prompts.support, /Acknowledge only feelings the person expressed/u);
+  assert.match(prompts.support, /only after the user confirms they are out of immediate danger/u);
+  assert.match(prompts.connect, /short, editable first-person draft/u);
+  assert.match(prompts.connect, /Leave sending to the user/u);
+  assert.match(prompts.connect, /Do not invoke tools or send anything/u);
+});
+
 test('Handoff excludes raw text and private fields and preserves language, provenance, and human review', () => {
   const assessment = classify('The building is shaking. Text my sister Jo at 0912-123-456.');
   const evidence = {id:'demo-1', issuer:'Training fixture', area:null, headline:'Example only', url:'https://example.org/demo', issuedAt:null, fetchedAt:null, expiresAt:null, state:'demo', latitude:25.12};

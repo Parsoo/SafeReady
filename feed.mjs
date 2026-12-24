@@ -70,16 +70,20 @@ export async function collectFeeds(fetcher = fetch) {
 
 let currentRequest;
 let expires = 0;
+export function getFeedSnapshot() {
+  if (!currentRequest || Date.now() >= expires) {
+    currentRequest = collectFeeds();
+    expires = Date.now() + 60000;
+  }
+  return currentRequest;
+}
+
 export async function handleFeed(req, res) {
   if (req.url.split('?')[0] !== '/api/updates') return false;
   if (!['GET','HEAD'].includes(req.method)) {
     res.writeHead(405,{Allow:'GET, HEAD'}); res.end(); return true;
   }
-  if (!currentRequest || Date.now() >= expires) {
-    currentRequest = collectFeeds();
-    expires = Date.now() + 60000;
-  }
-  const body = JSON.stringify(await currentRequest);
+  const body = JSON.stringify(await getFeedSnapshot());
   res.writeHead(200, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
   res.end(req.method === 'HEAD' ? undefined : body);
   return true;
